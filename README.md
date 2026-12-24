@@ -1,6 +1,4 @@
-# Review Anything
-
-<img src="docs/cover.webp" width="100%" alt="선글라스를 쓴 네 사람">
+<h1><img src="docs/cover.webp" width="100%" alt="Review Anything"></h1>
 
 옵시디언 논문 리뷰 세팅
 
