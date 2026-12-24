@@ -1,0 +1,10 @@
+# 비밀과 개인 상태: 절대 올리지 않음 (data.json 에 공유 토큰이 들어감)
+data.json
+tools/local.json
+.obsidian/workspace*.json
+.obsidian/bookmarks.json
+.obsidian/graph.json
+.obsidian/plugins/*/banners/
+.obsidian/plugins/*/backup/
+.DS_Store
+node_modules/

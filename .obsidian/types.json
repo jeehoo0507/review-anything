@@ -1,0 +1,12 @@
+{
+  "types": {
+    "aliases": "aliases",
+    "cssclasses": "multitext",
+    "tags": "tags",
+    "paper link": "text",
+    "Conference": "text",
+    "year": "number",
+    "read": "date",
+    "dataset": "multitext"
+  }
+}

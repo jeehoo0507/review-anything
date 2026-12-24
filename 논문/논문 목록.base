@@ -1,0 +1,97 @@
+filters:
+  and:
+    - file.inFolder("논문")
+    - file.ext == "md"
+    - file.basename != "Review Temp"
+formulas:
+  cover: '"Attachments/표지/" + file.basename + ".png"'
+properties:
+  note.status:
+    displayName: 상태
+  file.name:
+    displayName: 논문
+  note.aliases:
+    displayName: 약칭
+  note.Conference:
+    displayName: 학회
+  note.read:
+    displayName: 읽은 날
+  note.year:
+    displayName: 연도
+views:
+  - type: kanban
+    name: 상태
+    groupBy:
+      property: status
+      direction: ASC
+    groupOrder:
+      - To Read
+      - Reading
+      - Reviewed
+    order:
+      - file.name
+      - aliases
+      - tags
+      - Conference
+      - read
+    sort:
+      - property: rank
+        direction: ASC
+      - property: read
+        direction: DESC
+    columnWidth: 300
+    image: formula.cover
+    imageAspectRatio: 0.525
+  - type: cards
+    name: 갤러리
+    order:
+      - file.name
+      - aliases
+      - Conference
+      - status
+    sort:
+      - property: year
+        direction: DESC
+    image: formula.cover
+    imageAspectRatio: 0.525
+    cardSize: 260
+  - type: list
+    name: 목록
+    order:
+      - file.name
+      - aliases
+      - Conference
+      - year
+    sort:
+      - property: year
+        direction: DESC
+  - type: kanban
+    name: 학회
+    groupBy:
+      property: Conference
+      direction: ASC
+    order:
+      - file.name
+      - aliases
+      - tags
+      - status
+    sort:
+      - property: year
+        direction: DESC
+    columnWidth: 280
+    image: formula.cover
+    imageAspectRatio: 0.525
+  - type: table
+    name: all
+    order:
+      - file.name
+      - status
+      - aliases
+      - tags
+      - Conference
+      - year
+      - dataset
+      - read
+    sort:
+      - property: year
+        direction: DESC

@@ -1,0 +1,25 @@
+{
+  "version": "1.0.1",
+  "note": "추가: 새 버전 알림",
+  "changelog": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-24",
+      "notes": [
+        "추가: 새 버전 알림"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-24",
+      "notes": [
+        "첫 버전"
+      ]
+    }
+  ],
+  "files": {
+    "main.js": "b0637c40bee16cbddbdba125fcec17f573452b23ab84e2b3d828f8c87c6cfe5c",
+    "manifest.json": "fcadb5c9db9ce00b98e557479425fe49b0723666f7f0397d914e6cf3c5e46e49",
+    "styles.css": "9ff849e97a9cb0656afe359cb185c926c348721a5839a4b6ea352c140cc4cb09"
+  }
+}

@@ -1,0 +1,10 @@
+* -text
+
+# ZIP으로 받으면 보관함에 필요한 것만 들어감
+/docs export-ignore
+/src export-ignore
+/tools export-ignore
+/README.md export-ignore
+/release.json export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
