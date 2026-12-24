@@ -1,6 +1,8 @@
-<h1><img src="docs/cover.webp" width="100%" alt="Review Anything"></h1>
+# Review Anything
 
-**Review Anything**은 논문을 읽고 리뷰하기 위한 옵시디언 세팅입니다.
+<img src="docs/cover.webp" width="100%" alt="선글라스를 쓴 네 사람">
+
+옵시디언 논문 리뷰 세팅
 
 <h2 id="install"><img src="docs/readme/install.webp" width="100%" alt="설치"></h2>
 
