@@ -17,7 +17,7 @@ class Component {
 class Plugin extends Component {
   constructor(app, manifest) { super(); this.app = app; this.manifest = manifest; }
   addCommand(c) { c.id = this.manifest.id + ":" + c.id; assert.ok(!this.app.cmds.has(c.id), "명령 겹침: " + c.id); this.app.cmds.add(c.id); this.register(() => this.app.cmds.delete(c.id)); }
-  addSettingTab() { this.app.tabs++; } addStatusBarItem() { return el(); } registerMarkdownPostProcessor() {} registerEditorExtension() {}
+  addSettingTab() { this.app.tabs++; } addStatusBarItem() { return el(); } addRibbonIcon() { return el(); } registerView(type) { this.app.views.push(type); } registerMarkdownPostProcessor() {} registerEditorExtension() {}
   async loadData() { return this.app.disk ? JSON.parse(this.app.disk) : null; }
   async saveData(d) { this.app.disk = JSON.stringify(d); }
 }
@@ -25,13 +25,13 @@ let notices = [], opened = null, web = {};
 const bytes = (s) => { const b = Buffer.from(s); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 const fake = { Component, Plugin, Modal: class { constructor(app) { this.app = app; } open() { opened = this; } }, PluginSettingTab: class {}, Setting: class {},
   Notice: class { constructor(t) { notices.push(t); this.noticeEl = this.messageEl = { addEventListener() {} }; } },
-  MarkdownView: class {}, TFile: class {}, TFolder: class {}, Menu: class { showAtPosition() {} }, Scope: class {}, SearchComponent: class {}, Platform: {},
+  ItemView: class {}, MarkdownView: class {}, TFile: class {}, TFolder: class {}, Menu: class { showAtPosition() {} }, Scope: class {}, SearchComponent: class {}, Platform: {},
   setIcon() {}, setTooltip() {}, normalizePath: (p) => p,
   requestUrl: async ({ url }) => (url in web ? { status: 200, arrayBuffer: bytes(web[url]), get json() { return JSON.parse(web[url]); } } : { status: 404 }) };
 const orig = Module._load;
 Module._load = (n, ...a) => (n === "obsidian" ? fake : n === "@codemirror/view" ? { ViewPlugin: { fromClass: () => ({}) }, EditorView: { updateListener: { of: () => ({}) }, domEventHandlers: () => ({}) }, Decoration: {}, WidgetType: class {} } : orig(n, ...a));
 
-const el = () => ({ textContent: "", style: {}, kids: [], on: {}, append(...k) { this.kids.push(...k); }, remove() { this.gone = true; }, classList: { add() {}, remove() {}, toggle() {} }, removeClass() {}, toggleClass() {}, addEventListener(t, f) { this.on[t] = f; }, removeEventListener() {} });
+const el = () => ({ textContent: "", style: {}, kids: [], on: {}, append(...k) { this.kids.push(...k); }, remove() { this.gone = true; }, classList: { add() {}, remove() {}, toggle() {} }, removeClass() {}, toggleClass() {}, addEventListener(t, f) { this.on[t] = f; }, removeEventListener() {}, dataset: {}, setAttribute() {}, replaceChildren(...k) { this.kids = k; this.lastChild = k.at(-1); } });
 global.window = { setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, addEventListener() {}, removeEventListener() {}, requestAnimationFrame() {} };
 global.document = { createElement: el, head: { append(e) { this.last = e; } }, body: el(), querySelectorAll: () => [], querySelector: () => null, addEventListener() {}, removeEventListener() {} };
 global.MutationObserver = global.ResizeObserver = class { observe() {} disconnect() {} };
@@ -43,8 +43,8 @@ const tick = () => new Promise((r) => setTimeout(r, 5));
 
 function vault({ disk = null, files = {}, enabled = [], config = {}, hotkeys = {} } = {}) {
   notices = []; opened = null;
-  const store = { ...files }, log = [], ws = { on: () => ({}), trigger() {}, onLayoutReady(f) { f(); }, getLeavesOfType: () => [], iterateAllLeaves() {}, getActiveFile: () => null };
-  const app = { cmds: new Set(), tabs: 0, disk: disk && JSON.stringify(disk), workspace: ws, metadataCache: { on: () => ({}), resolvedLinks: {}, getFileCache: () => null },
+  const store = { ...files }, log = [], ws = { on: () => ({}), trigger() {}, onLayoutReady(f) { f(); }, getLeavesOfType: () => [], iterateAllLeaves() {}, getActiveFile: () => null, getActiveViewOfType: () => null };
+  const app = { cmds: new Set(), tabs: 0, views: [], loadLocalStorage: () => null, saveLocalStorage() {}, disk: disk && JSON.stringify(disk), workspace: ws, metadataCache: { on: () => ({}), resolvedLinks: {}, getFileCache: () => null },
     vault: { configDir: ".cfg", on: () => ({}), getMarkdownFiles: () => [], getAllLoadedFiles: () => [], getAbstractFileByPath: (p) => (p in store ? { path: p } : null), getRoot: () => ({ children: [] }),
       getConfig: (k) => config[k], setConfig: (k, v) => { config[k] = v; }, createFolder: async (p) => { assert.ok(!(p in store)); store[p] = null; }, create: async (p, s) => { assert.ok(!(p in store)); store[p] = s; },
       adapter: { exists: async (p) => p in store, readBinary: async (p) => bytes(store[p]), writeBinary: async (p, b) => { if (app.fail === p) { app.fail = null; throw new Error("디스크"); } store[p] = Buffer.from(b).toString(); } } },
@@ -54,7 +54,7 @@ function vault({ disk = null, files = {}, enabled = [], config = {}, hotkeys = {
 }
 const quiet = async (f) => { const e = console.error; console.error = () => {}; try { return await f(); } finally { console.error = e; } };
 
-test("기능 7개가 모두 켜지고, 끄면 명령까지 깨끗이 사라짐", async () => {
+test("기능 8개가 모두 켜지고, 끄면 명령까지 깨끗이 사라짐", async () => {
   const { app, p } = vault();
   await p.load(); await tick();
   assert.deepEqual(notices, []);
@@ -297,4 +297,40 @@ test("패치노트 양식: 빈 칸은 무시하고 ## 하나를 한 장으로 �
   assert.throws(() => page("종류: 추가\n- 가: 나\n- 다: 라\n- 마: 바"), /두 줄까지/);
   assert.deepEqual(RA.core.note("추가: 가: 나"), ["추가", "가: 나"]);
   assert.deepEqual(RA.core.note("첫 버전"), ["", "첫 버전"]);
+});
+
+test("홈: 처음에는 비어 있고, 쓴 글은 빈칸을 뺀 글자 수로 셈", async () => {
+  const { app, p } = vault();
+  await p.load(); await tick();
+  const home = p.running.home, { core } = home.constructor;
+  assert.ok(app.views.includes("review-anything-home"));
+  assert.deepEqual(home.data.profile, { name: "", bio: "", avatar: "bacon" });
+  assert.deepEqual([home.data.sessions, home.data.reviews, home.data.files, home.data.timer], [[], [], [], null]);
+  assert.equal(core.letters("어텐션은 a b\n😀"), 7);
+  assert.equal(core.letters(""), 0);
+  assert.equal(core.num(12345), "12,345자");
+  assert.match(home.asset("shades.svg"), /^data:image\/svg/);
+  for (const n of ["bacon", "hippocrates", "galileo", "descartes"]) assert.match(home.asset(n + ".webp"), /^data:image\/webp/);
+});
+
+test("홈: 노트를 고치면 그날 글자 수가 기록되고, 기록은 자기 칸에 저장됨", async () => {
+  const { app, p } = vault(), now = Date.now(), f = { path: "메모.md", extension: "md", stat: { ctime: now, mtime: now, size: 9 } };
+  await p.load(); await tick();
+  const home = p.running.home;
+  assert.ok(await home.count(f, "가나 다"));
+  assert.deepEqual(Object.values(home.data.tokens[0]), [3]);
+  await home.save();
+  assert.deepEqual(JSON.parse(app.disk).store.home.files, ["메모.md"]);
+});
+
+test("다른 기기에서 바뀐 홈 기록을 다시 읽음", async () => {
+  const { app, p } = vault();
+  await p.load(); await tick();
+  const d = JSON.parse(app.disk);
+  d.store.home = { sessions: [{ at: 1, sec: 60, file: -1 }] };
+  app.disk = JSON.stringify(d);
+  await p.onExternalSettingsChange();
+  assert.equal(p.running.home.data.sessions.length, 1);
+  await p.running.table.saveData({ tables: {} });
+  assert.equal(JSON.parse(app.disk).store.home.sessions.length, 1);
 });

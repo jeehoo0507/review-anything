@@ -5,9 +5,14 @@
  *   node tools/sync.mjs --push    검사까지 통과하면 커밋하고 깃헙에 올림. 버전 번호가 자동으로 오름
  *       패치노트는 docs/patch.md 에 적은 것(## 하나가 창에서 한 장). 플러그인은 그대로고 다른 파일만 바꿨으면 --push "바뀐 점"
  *
+ *   node tools/sync.mjs --push --minor    새 기능이 들어갈 때. 가운데 숫자를 올림 (1.0.1 → 1.1.0)
+ *
+ *   node tools/sync.mjs --beta    내 보관함에서 바로 쓰는 베타 묶음. 저장소와 깃헙은 안 건드림 (tools/beta.mjs)
+ *       docs/patch.md 에 적어 둔 것도 다음 버전 패치노트로 들어가서 올리기 전에 볼 수 있음. 올릴 때처럼 --minor 를 붙이면 가운데 숫자
+ *
  *   node tools/sync.mjs --push --keep "바뀐 점"    버전 번호와 패치노트는 그대로 두고 올림
  *
- * 볼트는 읽기만 함. 볼트 위치와 플러그인 이름 앞부분은 tools/local.json 에 적음 (깃헙에 안 올라감)
+ * 볼트는 읽기만 함 (--beta 만 plugins/review-anything 에 씀). 볼트 위치와 플러그인 이름 앞부분은 tools/local.json 에 적음 (깃헙에 안 올라감)
  *   { "vault": "~/경로/보관함", "prefix": "플러그인 이름 앞부분" }
  */
 import fs from "node:fs";
@@ -17,16 +22,17 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { BLANK, SHOTS, readPatch } from "./patch.mjs";
+import * as beta from "./beta.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCAL = path.join(REPO, "tools/local.json");
 if (!fs.existsSync(LOCAL)) { console.error("중단: tools/local.json 이 없어요. 형식은 이 파일 맨 위에 있어요"); process.exit(1); }
-const { vault, prefix: PREFIX } = JSON.parse(fs.readFileSync(LOCAL, "utf8")), VAULT = vault.replace(/^~/, os.homedir()), NAME = path.basename(VAULT);
+const { vault, prefix: PREFIX, beta: MINE } = JSON.parse(fs.readFileSync(LOCAL, "utf8")), VAULT = vault.replace(/^~/, os.homedir()), NAME = path.basename(VAULT);
 const SRC = path.join(VAULT, ".obsidian"), DST = path.join(REPO, ".obsidian"), OUT = path.join(DST, "plugins/review-anything");
 
 // 넣는 기능: 플러그인 이름에서 앞부분을 뺀 것. 여기 없는 플러그인(웹 게시, 터미널, 웹 로그인, 제목 글자, 이미지 드래그)은 안 올라감
 const MODULES = { paper: "paper-stage", graph: "graph-columns", columns: "columns", table: "table-size",
-  caption: "caption", toolbar: "toolbar", explorer: "explorer-order" };
+  caption: "caption", toolbar: "toolbar", explorer: "explorer-order", home: "home" };
 // 순서 = 옵시디언이 스니펫을 읽는 순서 (이름순)
 const DESIGN = [
   ["bases-notion", "보드와 갤러리", "논문 보드와 갤러리 카드 모양"],
@@ -50,9 +56,11 @@ const pretty = (o) => JSON.stringify(o, null, 2) + "\n";
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 const hash = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);   // src/host.js 의 core.hash 와 같음
 
-const keep = process.argv.includes("--keep"), args = process.argv.slice(2).filter((a) => a !== "--keep"), push = args[0] === "--push", PATCH = path.join(REPO, "docs/patch.md");
+const keep = process.argv.includes("--keep"), minor = process.argv.includes("--minor"), args = process.argv.slice(2).filter((a) => a !== "--keep" && a !== "--minor"), push = args[0] === "--push", BETA = args[0] === "--beta", PATCH = path.join(REPO, "docs/patch.md");
 if (keep && args.length < 2) die('--keep 은 --push --keep "바뀐 점" 으로 써 주세요');
-if (args.length && !push) die("모르는 옵션: " + args[0]);
+if (minor && (keep || !(push || BETA))) die("--minor 는 --push 나 --beta 와 같이 써 주세요");
+if (args.length && !push && !BETA) die("모르는 옵션: " + args[0]);
+if (BETA && (args.length > 1 || !MINE)) die("--beta 는 혼자 쓰고, tools/local.json 에 beta 가 있어야 해요");
 if (!fs.existsSync(PATCH)) write(PATCH, BLANK);
 let notes = args.slice(1).map((s) => s.trim()).filter(Boolean), pages = null;
 const typed = notes.length > 0;
@@ -114,6 +122,23 @@ const TRIM = {
     for (const [name, key] of [["굵게", "B"], ["기울임", "I"], ["밑줄", "U"]]) s = swap(s, `"${name} (⌘${key})"`, `\`${name} (\${MOD}${key})\``);
     return swap(s, "(2열·3열)", "(2열, 3열)");
   },
+  // 개인용으로 표시한 부분을 빼고, 쓴 글은 토큰 대신 글자 수로 셈 (업데이트가 파일 3개만 받아서 토크나이저를 못 보냄)
+  home(s) {
+    const open = "/*<나만*/", close = "/*나만>*/", part = /\/\*<나만\*\/[\s\S]*?\/\*나만>\*\//g;
+    if (s.split(open).length < 2 || s.split(open).length !== s.split(close).length) die("홈: 개인용 표시의 짝이 안 맞아요");
+    s = s.replace(part, "");
+    if (s.includes("나만*") || s.includes("*나만")) die("홈: 개인용 표시가 남아 있어요");
+    s = cut(s, "  // Qwen3.5 토크나이저.", "  // 토큰 수를 적음.", '  // 빈칸을 뺀 글자 수\n  function letters(text) { return [...text.replace(/\\s/g, "")].length; }\n');
+    s = swap(s, "clean, tokenizer, snap,", "clean, letters, snap,");
+    s = swap(s, '" 토큰"', '"자"');
+    s = cut(s, "  // 토크나이저(3MB)는", "  // 노트 하나의 토큰을 셈.");
+    s = swap(s, "n = text ? (await this.tokenizer())(text) : 0;", "n = core.letters(text);");
+    s = swap(s, " window.clearTimeout(this.idleTimer);", "");
+    s = swap(s, "return this.app.vault.adapter.getResourcePath(`${this.manifest.dir}/cast/${f}`);", 'return f === "shades.svg" ? COVER.shades : COVER.cast.find((c) => c.name + ".webp" === f).src;');
+    s = s.replaceAll("토큰", "글자");
+    if (/tokenizer|merges|토크나이저|manifest\.dir/.test(s)) die("홈: 토크나이저 코드가 남아 있어요");
+    return s;
+  },
 };
 // 옛 이름 → 새 이름 (명령 이름 앞부분도 같이 바뀌어야 도구 모음이 열 기능을 찾음)
 const renameAll = (s) => Object.entries(MODULES).reduce((t, [id, old]) => t.replaceAll(PREFIX + "-" + old, "review-anything-" + id), s)
@@ -121,18 +146,26 @@ const renameAll = (s) => Object.entries(MODULES).reduce((t, [id, old]) => t.repl
   .replaceAll(`"${PREFIX}-paper`, '"review-anything-paper')
   .replace(/^ \* 동작 명세: SPEC\.md.*\n/gm, "").replace(/ 명세: SPEC\.md/g, "");      // 저장소에 없는 문서
 
-const modules = {}, css = [];
-for (const [id, old] of Object.entries(MODULES)) {
+// 베타는 개인 기능까지, 옛 플러그인이 켜지던 순서대로. 개인 기능의 코드는 안 고침
+const own = BETA ? MINE.own : {};
+const PARTS = BETA ? Object.fromEntries(MINE.order.map((id) => [id, MODULES[id] ?? own[id][0]])) : MODULES;
+if (BETA && Object.keys(PARTS).length !== Object.keys(MODULES).length + Object.keys(own).length) die("tools/local.json: beta.order 에 빠진 기능이 있어요");
+const asIs = (id) => own[id] || (BETA && id === "home");           // 이름도 그대로: 열어 둔 홈 탭과 이 기기의 기록이 이어짐
+const whole = (id) => asIs(id) || (BETA && id === "paper");      // 빼는 것 없이 전부
+const modules = {}, css = [], info = {};
+for (const [id, old] of Object.entries(PARTS)) {
   const d = path.join(SRC, "plugins", PREFIX + "-" + old);
-  modules[id] = renameAll((TRIM[id] || ((x) => x))(read(path.join(d, "main.js")))).trim();
-  if (fs.existsSync(path.join(d, "styles.css"))) css.push(renameAll(read(path.join(d, "styles.css"))).trim());
+  const name = asIs(id) ? (x) => x : renameAll;
+  modules[id] = name(((!whole(id) && TRIM[id]) || ((x) => x))(read(path.join(d, "main.js")))).trim();
+  if (fs.existsSync(path.join(d, "styles.css"))) css.push(name(read(path.join(d, "styles.css"))).trim());
+  if (BETA) { const m = json(path.join(d, "manifest.json")); info[id] = ` dir: ${JSON.stringify(m.id)}, version: ${JSON.stringify(m.version)}, desktop: ${!!m.isDesktopOnly},`; }
 }
 
 /* ---------- 디자인 ---------- */
 const HIDE = '/* ---------- 첨부 폴더(Attachments) 파일 목록에서 숨기기 ---------- */';
 const CAP = "/* 이미지 캡션: 카카오테크처럼";
 const captionCss = (() => { const s = read(path.join(SRC, "snippets/fonts.css")), a = s.indexOf(CAP), b = s.indexOf(HIDE); if (a < 0 || b < a) die("캡션 CSS 를 못 찾아요"); return renameAll(s.slice(a, b)).trim(); })();
-const design = DESIGN.map(([id, name, desc]) => {
+const design = (BETA ? [] : DESIGN).map(([id, name, desc]) => {
   let s = read(path.join(SRC, "snippets", id + ".css"));
   if (id === "fonts") {
     s = cut(s, CAP, HIDE);              // 캡션 모양은 캡션 기능에 붙임 → 글꼴을 꺼도 캡션은 보이게
@@ -141,7 +174,7 @@ const design = DESIGN.map(([id, name, desc]) => {
   }
   return { id, name, desc, on: true, css: renameAll(s).trim() };
 });
-design.push({ id: "hide-attachments", name: "Attachments 폴더 숨기기", desc: "파일 목록에서만 숨김. 파일은 그대로", on: false,
+if (!BETA) design.push({ id: "hide-attachments", name: "Attachments 폴더 숨기기", desc: "파일 목록에서만 숨김. 파일은 그대로", on: false,
   css: '.nav-folder:has(> .nav-folder-title[data-path="Attachments"]),\n.tree-item:has(> .tree-item-self[data-path="Attachments"]) { display: none; }' });
 // 볼트에서 켜 둔 스니펫이 늘었는데 여기 안 적었으면 알려 줌
 const extra = (json(path.join(SRC, "appearance.json")).enabledCssSnippets || []).filter((x) => !DESIGN.some(([id]) => id === x));
@@ -160,16 +193,17 @@ for (const f of NOTES) {
 const changelog = json(path.join(REPO, "src/changelog.json"));
 const fill = (s, k, v) => { if (s.split(k).length !== 2) die("src/host.js 에 자리가 없어요: " + k); return s.replace(k, () => v); };
 const MARK = "/*@LOG*/";
-let main = fill(read(path.join(REPO, "src/host.js")), "/*@GUIDE*/", read(path.join(REPO, "src/guide.js")).trim());
+const hostJs = read(path.join(REPO, "src/host.js"));
+let main = fill(BETA ? beta.host(hostJs, Object.entries(own).map(([id, [, name, desc]]) => [id, name, desc]), { cut, swap }) : hostJs, "/*@GUIDE*/", read(path.join(REPO, "src/guide.js")).trim());
 // 표지 그림: 업데이트가 파일 3개만 받으므로 main.js 안에 넣음
 const art = (f, type) => `data:${type};base64,` + fs.readFileSync(path.join(REPO, "docs/cast", f)).toString("base64");
 main = fill(main, "/*@COVER*/", JSON.stringify({
   logo: "data:image/svg+xml;base64," + fs.readFileSync(path.join(REPO, "src/logo.svg")).toString("base64"),
   shades: art("shades.svg", "image/svg+xml"),
-  cast: json(path.join(REPO, "docs/cast/cast.json")).map(({ name, bg, w, x, y, g, r }) => ({ bg, w, x, y, g, r, src: art(name + ".webp", "image/webp") })),
+  cast: json(path.join(REPO, "docs/cast/cast.json")).map(({ name, bg, w, x, y, g, r }) => ({ name, bg, w, x, y, g, r, src: art(name + ".webp", "image/webp") })),
 }));
 main = fill(main, "/*@MODULES*/", "\n" + Object.entries(modules).map(([id, s]) =>
-  `\n/* ==================== 기능: ${id} ==================== */\n${id}: { from: ${hash(PREFIX + "-" + MODULES[id])},${id === "caption" ? " css: String.raw`\n" + captionCss + "\n`," : ""} code(module, exports, require) {\n${s}\n} },\n`).join(""));
+  `\n/* ==================== 기능: ${id} ==================== */\n${id}: { from: ${hash(PREFIX + "-" + PARTS[id])},${info[id] ?? ""}${id === "caption" && !BETA ? " css: String.raw`\n" + captionCss + "\n`," : ""} code(module, exports, require) {\n${s}\n} },\n`).join(""));
 main = fill(main, "/*@DESIGN*/", "\n" + design.map((d) =>
   `{ id: ${JSON.stringify(d.id)}, name: ${JSON.stringify(d.name)}, desc: ${JSON.stringify(d.desc)}, on: ${d.on}, css: String.raw\`\n${/[`]|\$\{/.test(d.css) ? die("CSS 에 ` 나 ${ 가 있어요: " + d.id) : d.css}\n\` },\n`).join(""));
 main = fill(main, "/*@STARTER*/", "\n" + Object.entries(starter).map(([f, s]) => `  ${JSON.stringify(f)}: ${JSON.stringify(s)},\n`).join(""));
@@ -180,6 +214,37 @@ const shot = (f) => `data:image/${path.extname(f).slice(1).toLowerCase().replace
 const withArt = (e, i) => e.pages ? { ...e, pages: e.pages.map((p) => SHOTS.test(p.art) ? { ...p, art: i < 3 ? shot(p.art) : "" } : p) } : e;
 const withLog = (log) => main.replace(MARK, () => "\n" + log.map((e, i) => "  " + JSON.stringify(withArt(e, i)) + ",\n").join(""));
 
+const nextPublic = (v) => minor ? v.replace(/\d+\.\d+$/, (s) => `${parseInt(s) + 1}.0`) : v.replace(/\d+$/, (n) => +n + 1);
+
+/* ---------- 베타: 시험을 통과한 것만 보관함에 씀 ---------- */
+if (BETA) {
+  const to = path.join(SRC, "plugins/review-anything"), had = (f) => fs.existsSync(path.join(to, f)) ? read(path.join(to, f)) : "";
+  const manifest = json(path.join(REPO, "src/manifest.json")), now = had("manifest.json") && JSON.parse(had("manifest.json")).version;
+  if (pages?.length) changelog.unshift({ version: nextPublic(manifest.version), date: new Date().toLocaleDateString("sv"), notes, pages });
+  const out = { "main.js": withLog(changelog), "styles.css": styles };
+  manifest.version = beta.nextVersion(now, manifest.version, FILES.filter((f) => out[f]).every((f) => had(f) === out[f]));
+  out["manifest.json"] = pretty(manifest);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "review-anything-beta-"));
+  try {
+    for (const f of FILES) write(path.join(tmp, "plugin", f), out[f]);
+    const tests = [path.join(REPO, "tools/beta.test.js")];
+    for (const [id, old] of Object.entries(PARTS)) {
+      const d = path.join(SRC, "plugins", PREFIX + "-" + old);
+      if (!fs.existsSync(path.join(d, "tests"))) continue;
+      fs.cpSync(d, path.join(tmp, id), { recursive: true, filter: (f) => !/data\.json$|\/banners$/.test(f) });
+      write(path.join(tmp, id, "main.js"), modules[id]);
+      for (const f of fs.readdirSync(path.join(d, "tests"))) if (f.endsWith(".test.js")) tests.push(path.join(tmp, id, "tests", f));
+    }
+    const t = spawnSync(process.execPath, ["--test", ...tests], { encoding: "utf8", env: { ...process.env, RA_BETA: path.join(tmp, "plugin"), RA_PARTS: JSON.stringify(PARTS), RA_PREFIX: PREFIX } });
+    if (t.status !== 0) { console.error(t.stdout.split(/^(?=# Subtest)/m).filter((x) => /^\s*not ok/m.test(x)).join("").slice(0, 5000) + t.stderr.slice(-1000)); die("테스트 실패. 보관함은 그대로예요"); }
+    console.log("테스트 통과 " + /pass (\d+)/.exec(t.stdout)?.[1] + "개");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  const dest = process.env.RA_OUT || to;
+  for (const f of ["styles.css", "main.js", "manifest.json"]) write(path.join(dest, f), out[f]);
+  console.log(`베타 ${now === manifest.version ? "그대로" : "만듦"}: ${manifest.version}\n옵시디언을 다시 불러오면 적용돼요`);
+  process.exit(0);
+}
+
 // 버전: 깃헙에 올라가 있는 것과 내용이 다르면 끝자리 +1
 const manifest = json(path.join(REPO, "src/manifest.json"));
 let last = null;
@@ -188,7 +253,7 @@ try { last = JSON.parse(git("show", "origin/main:release.json")); } catch { /* �
 const same = last && last.files["main.js"] === sha(withLog(changelog)) && last.files["styles.css"] === sha(styles);
 const bump = push && last && !same && !keep;
 if (bump) {
-  manifest.version = last.version.replace(/\d+$/, (n) => +n + 1);
+  manifest.version = nextPublic(last.version);
   changelog.unshift({ version: manifest.version, date: new Date().toLocaleDateString("sv"), notes, ...(pages && { pages }) });
 }
 if (push && last && same) console.log("플러그인은 그대로라 버전과 패치노트는 안 바뀜");
@@ -216,15 +281,16 @@ try {
     const d = path.join(SRC, "plugins", PREFIX + "-" + old, "tests");
     if (fs.existsSync(d)) for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".test.js"))) { const to = path.join(tmp, id, "tests", f); write(to, read(path.join(d, f))); tests.push(to); }
   }
-  const t = spawnSync(process.execPath, ["--test", "--test-skip-pattern=/^(PDF 맞추기|별칭:)/", ...tests], { encoding: "utf8", env: { ...process.env, RA_OLD: PREFIX + "-" + MODULES.columns } });
-  if (t.status !== 0) { console.error(t.stdout.slice(-4000) + t.stderr.slice(-1000)); die("테스트 실패"); }
+  const t = spawnSync(process.execPath, ["--test", `--test-skip-pattern=/^(PDF 맞추기|별칭:|토큰 수:${(MINE?.never || []).map((x) => "|" + x).join("")})/`, ...tests], { encoding: "utf8", env: { ...process.env, RA_OLD: PREFIX + "-" + MODULES.columns } });
+  if (t.status !== 0) { console.error(t.stdout.split(/^(?=# Subtest)/m).filter((x) => /^\s*not ok/m.test(x)).join("").slice(0, 5000) + t.stderr.slice(-1000)); die("테스트 실패"); }
   console.log("테스트 통과 " + /pass (\d+)/.exec(t.stdout)?.[1] + "개");
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
 /* ---------- 비밀 검사: 올라갈 파일 전부 ---------- */
-const secrets = [os.userInfo().username];
+const secrets = [os.userInfo().username], never = (MINE?.never || []).map((x) => x.toLowerCase());      // never: 나만 쓰는 기능의 이름
 for (const id of fs.readdirSync(path.join(SRC, "plugins"))) {
   const f = path.join(SRC, "plugins", id, "data.json");
+  if (fs.existsSync(f) && id === PREFIX + "-home") secrets.push(...["name", "bio"].map((k) => json(f).profile?.[k]).filter((x) => x?.length > 1));
   if (fs.existsSync(f)) for (const [k, v] of Object.entries(json(f))) if (/token|secret|password|key$/i.test(k) && typeof v === "string" && v.length > 7) secrets.push(v);
 }
 const list = git("ls-files", "-co", "--exclude-standard", "-z").split("\0").filter((f) => f && fs.existsSync(path.join(REPO, f)));
@@ -234,6 +300,7 @@ for (const f of list) {
   if (/\.(md|pdf|png|jpe?g|webp)$/i.test(f) && !mdOk.has(f.normalize("NFC")) && !f.startsWith("docs/")) die("노트나 그림이 섞였어요: " + f);
   const s = read(path.join(REPO, f));
   if ([NAME, PREFIX].some((x) => (f + s).toLowerCase().includes(x.toLowerCase()))) die("보관함 이름이 들어 있어요: " + f);
+  if (never.some((x) => (f + s).toLowerCase().includes(x))) die("나만 쓰는 기능이 섞였어요: " + f);
   if (secrets.some((x) => s.includes(x))) die("개인 정보나 토큰이 들어 있어요: " + f);
   if (/gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY|\/Users\/[a-z]/.test(s)) die("비밀처럼 보이는 글자가 있어요: " + f);
 }
@@ -243,6 +310,6 @@ console.log(`비밀 검사 통과 (파일 ${list.length}개)`);
 if (!push) { console.log("다음 패치노트" + (notes.length ? "\n  " + notes.join("\n  ") : ": 비어 있음 (docs/patch.md)")); console.log(git("status", "--short").trim() || "바뀐 것 없음"); process.exit(0); }
 if (bump) { write(path.join(REPO, "src/manifest.json"), pretty(manifest)); write(path.join(REPO, "src/changelog.json"), pretty(changelog)); if (!typed) write(PATCH, BLANK); }   // 검사를 다 통과한 뒤에만 기록
 git("add", "-A");
-if (git("status", "--porcelain").trim()) git("commit", "-q", "-m", note);
+if (git("status", "--porcelain").trim()) git("commit", "-q", "-m", bump ? `Review Anything ${manifest.version}` : note, ...(process.env.RA_TRAILER ? ["-m", process.env.RA_TRAILER] : []));
 git("push", "-q", "origin", "HEAD:main");
 console.log(`깃헙에 올림: ${manifest.version} ${note}`);

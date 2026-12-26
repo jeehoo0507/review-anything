@@ -40,6 +40,24 @@ const SCENES = {
         col("리뷰", "orange", card("Vision Transformer", "2021")),
         card("Attention Is All You Need", "2017", ".mover")));
   },
+  // 시작하면 선글라스를 쓰고, 시간이 올라가고, 오늘 칸이 칠해짐
+  home() {
+    const c = COVER.cast.find((x) => x.name === "bacon"), face = img("face", c.src), shades = h(".shades", img("shades-img", COVER.shades));
+    Object.assign(face.style, { width: c.w + "em", left: c.x + "em", top: c.y + "em" });
+    Object.assign(shades.style, { width: c.g + "em", transform: `translate(-50%, -50%) rotate(${c.r}deg)` });
+    const me = h(".me", h(".eyes", face, shades)), grass = h(".grass"), COLS = 23;
+    me.style.background = c.bg;
+    for (let i = 0; i < COLS * 7 - 2; i++) {
+      const cell = h("span.g" + (i === COLS * 7 - 3 ? ".g-today" : "")), v = Math.sin(i * 12.9898) * 43758.5453, r = v - Math.floor(v);      // 늘 같은 무늬
+      if (i < COLS * 7 - 3) cell.style.opacity = r < 0.42 - i / 700 ? 0 : [0.32, 0.55, 0.78, 1][Math.floor(r * 97) % 4];
+      grass.append(h("span.g-box", cell));
+    }
+    const stat = (k, v) => h(".stat", h("b", v), h("span", k));
+    return h(".scene.s-home", h(".page",
+      h(".who", me, h(".who-text", h(".who-name", "이름"), h(".who-stats", stat("리뷰한 논문", "12편"), stat("이번 주 집중", "6시간 20분"), stat("연속", "9일")))),
+      h(".timer", h(".timer-text", h(".clock"), h(".timer-paper", "Attention Is All You Need")), h(".start", "시작")),
+      grass), cursor("home"));
+  },
   graph() {
     const dot = (x, y, r, cls = "") => svg("circle", { cx: x, cy: y, r, cls: "ra-dot " + cls });
     const edge = (a, b) => svg("path", { d: `M${a}L${b}`, cls: "ra-edge", pathLength: 1 });

@@ -1,7 +1,20 @@
 {
-  "version": "1.0.1",
-  "note": "추가: 새 버전 알림",
+  "version": "1.1.0",
+  "note": "추가: 홈 화면, 추가: 집중 타이머, 추가: 타이머 묻기, 추가: 잔디와 그래프, 수정: 수식 형광펜, 수정: 머메이드 그림, 수정: 패치노트 창",
   "changelog": [
+    {
+      "version": "1.1.0",
+      "date": "2026-12-27",
+      "notes": [
+        "추가: 홈 화면",
+        "추가: 집중 타이머",
+        "추가: 타이머 묻기",
+        "추가: 잔디와 그래프",
+        "수정: 수식 형광펜",
+        "수정: 머메이드 그림",
+        "수정: 패치노트 창"
+      ]
+    },
     {
       "version": "1.0.1",
       "date": "2026-12-24",
@@ -18,8 +31,8 @@
     }
   ],
   "files": {
-    "main.js": "b0637c40bee16cbddbdba125fcec17f573452b23ab84e2b3d828f8c87c6cfe5c",
-    "manifest.json": "fcadb5c9db9ce00b98e557479425fe49b0723666f7f0397d914e6cf3c5e46e49",
-    "styles.css": "9ff849e97a9cb0656afe359cb185c926c348721a5839a4b6ea352c140cc4cb09"
+    "main.js": "c0d13ae031f1a7a0809dbd02df69f00e0d08145aab6610f6b98bbd9d28b9fbf9",
+    "manifest.json": "9bca6c1ff9a66521f056077860f7b97888f1032579cbd7bb9133717de7bccc4d",
+    "styles.css": "b102c2d287be5149d7ef360b0fe7fc7b9d52cf05c7ae714d60446e132d1eb610"
   }
 }

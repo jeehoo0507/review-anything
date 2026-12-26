@@ -52,6 +52,10 @@ done
 
 **논문**: `⌘P` (윈도우 `Ctrl+P`) → 논문: arXiv로 새 노트 → 링크 붙여넣기
 
+<img src="docs/readme/home.webp" width="100%" alt="시작을 누르면 시간이 올라가고 오늘 잔디가 칠해지는 화면">
+
+**홈**: 파일 목록 맨 위의 홈. 프로필, 집중 타이머, 잔디, 쓴 글 그래프
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/readme/graph.webp" width="100%" alt="칼럼 그래프"><br><b>칼럼 그래프</b><br>한 칼럼에 링크한 논문을 같은 영역으로 표시</td>

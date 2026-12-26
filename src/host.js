@@ -2,7 +2,7 @@
  *
  * 이 파일은 tools/sync.mjs 가 만듦 (src/host.js + 기능별 코드). 직접 고치지 말 것.
  *
- *   MODULES : 기능 7개. 각각 원래 따로 있던 플러그인이고, 설정에서 하나씩 켜고 끔
+ *   MODULES : 기능 8개. 각각 원래 따로 있던 플러그인이고, 설정에서 하나씩 켜고 끔
  *   DESIGN  : 글꼴, 보드, 콜아웃 같은 CSS. 하나씩 켜고 끔
  *   STARTER : 논문 폴더의 템플릿과 보드 (없을 때만 만듦)
  *   업데이트 : 깃헙에서 확인만 자동으로, 설치는 사용자가 눌렀을 때만
@@ -26,6 +26,8 @@ const MOD = obsidian.Platform?.isMacOS === false ? "Ctrl+" : "⌘", KEY = MOD + 
 const FEATURES = [
   ["paper", "논문", "arXiv 링크로 노트 만들기, 단계 이동 버튼, 표지 그림. 논문 폴더 안 노트의 status 속성을 자동으로 바꿈",
     [["새 노트", `${KEY} → 논문: arXiv로 새 노트 → 링크 붙여넣기`], ["다음 단계", "노트 위의 읽기 시작, 리뷰 완료 버튼"]]],
+  ["home", "홈", "프로필, 집중 타이머, 잔디, 쓴 글 그래프",
+    [["열기", "파일 목록 맨 위의 홈"], ["시간 재기", "논문을 고르고 시작 누르기"]]],
   ["graph", "칼럼 그래프", "그래프에 칼럼별 영역 표시, 노드 검색",
     [["영역 만들기", "칼럼 폴더의 글에서 논문 노트를 링크"], ["노드 찾기", `${KEY} → 그래프: 노드 찾기`]]],
   ["columns", "나란히 놓는 열", "글과 그림을 2열, 3열로 배치",
@@ -190,6 +192,11 @@ class ReviewAnything extends Plugin {
   }
 
   save() { return this.saveData(this.data); }
+  // 다른 기기에서 바뀐 기록이 넘어오면 다시 읽음. 안 읽으면 이 기기의 옛 기록으로 덮어씀
+  async onExternalSettingsChange() {
+    Object.assign(this.data, await this.loadData());
+    for (const f of Object.values(this.running)) await f.onExternalSettingsChange?.();
+  }
 
   /* --- 기능 --- */
   // 같은 기능의 옛 플러그인이 켜져 있으면 두 번 돌지 않게 쉼
