@@ -77,6 +77,8 @@ done
 
 새 버전이 나오면 알림이 뜨고, 업데이트를 눌러야 설치됩니다.
 
+버전별로 바뀐 점: [패치노트](https://github.com/jeehoo0507/review-anything/releases)
+
 <h2 id="folders"><img src="docs/readme/folders.webp" width="100%" alt="폴더"></h2>
 
 | 위치 | 내용 |

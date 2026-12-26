@@ -283,6 +283,16 @@ test("업데이트: 알림은 끌 수 있고, 번호가 그대로면 안 뜨고,
   await quiet(async () => { await p.check(false); assert.equal(notices.length, 0); await p.check(true); assert.match(notices[0], /확인 실패/); });
 });
 
+test("깃헙 패치노트: 종류별로 묶고, 그림은 그 버전 주소로", async () => {
+  const { body } = await import("./release.mjs"), page = (name, tag, art, how = [["고친 것", "문제"]]) => ({ name, tag, art, how });
+  const s = body({ version: "1.2.0", notes: [], pages: [page("가", "수정", "update"), page("나", "추가", "a.webp", [["열기", "누르기"]]), page("다", "추가", "home")] }, () => true);
+  assert.ok(s.indexOf("## 추가") < s.indexOf("## 수정"));
+  assert.match(s, /1\.2\.0\/docs\/patch\/a\.webp[^\n]*<b>나<\/b><br>열기: 누르기/);
+  assert.match(s, /1\.2\.0\/docs\/readme\/home\.webp/);
+  assert.match(s, /<td[^>]*><b>가<\/b><br>문제<\/td>/);
+  assert.equal(body({ version: "1.0.0", notes: ["첫 버전"] }), "- 첫 버전\n");
+});
+
 test("패치노트 양식: 빈 칸은 무시하고 ## 하나를 한 장으로 읽음", async () => {
   const { BLANK, readPatch } = await import("./patch.mjs");
   const S = ["table"], page = (x) => readPatch("## 표\n" + x, S);

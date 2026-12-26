@@ -23,6 +23,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { BLANK, SHOTS, readPatch } from "./patch.mjs";
 import * as beta from "./beta.mjs";
+import { publish } from "./release.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOCAL = path.join(REPO, "tools/local.json");
@@ -313,3 +314,7 @@ git("add", "-A");
 if (git("status", "--porcelain").trim()) git("commit", "-q", "-m", bump ? `Review Anything ${manifest.version}` : note, ...(process.env.RA_TRAILER ? ["-m", process.env.RA_TRAILER] : []));
 git("push", "-q", "origin", "HEAD:main");
 console.log(`깃헙에 올림: ${manifest.version} ${note}`);
+if (bump) {
+  try { console.log("깃헙 패치노트: " + publish(changelog[0], git("rev-parse", "HEAD").trim())); }
+  catch (e) { console.error(`깃헙 패치노트는 못 만들었어요. node tools/release.mjs ${manifest.version} 로 다시 해 주세요\n` + (e.stderr || e.message)); }
+}
