@@ -6,6 +6,27 @@
 
 옵시디언 1.14 이상이 필요합니다.
 
+### 윈도우 명령어
+
+시작 → **PowerShell**을 열고 붙여넣기
+
+```powershell
+irm https://raw.githubusercontent.com/jeehoo0507/review-anything/main/install.ps1 | iex
+```
+
+옵시디언이 없으면 설치하고, 문서 폴더에 `Review Anything` 보관함과 글꼴까지 넣은 뒤 엽니다. 창이 뜨면 **작성자를 신뢰하고 플러그인 사용하기**를 누르세요.
+
+<details>
+<summary>쓰던 보관함에 넣기</summary>
+
+옵시디언을 끄고, 마지막 경로를 내 보관함으로 바꿔서 실행합니다. 노트와 설정은 그대로 둡니다.
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/jeehoo0507/review-anything/main/install.ps1))) -Vault "C:\내 보관함"
+```
+
+</details>
+
 ### 새 보관함
 
 1. [ZIP 받기](https://github.com/jeehoo0507/review-anything/archive/refs/heads/main.zip), 압축 풀기
